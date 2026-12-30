@@ -428,7 +428,7 @@ class ZonePoller:
         self._timer = RepeatTimer(self._interval, self._poll_state)
 
     def _poll_state(self):
-        if self.zone.connected:
+        if self.zone.connected and not self.zone.vssl.idle_quiet:
             self.zone._log_debug("Polling state")
             for request in self._requests:
                 request()

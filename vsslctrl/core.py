@@ -30,7 +30,8 @@ class Vssl:
         SW_VERSION_CHANGE = PREFIX + "sw_version_changed"
         SERIAL_CHANGE = PREFIX + "serial_changed"
 
-    def __init__(self, model: Models = None):
+    def __init__(self, model: Models = None, *, quiet_idle: bool = False):
+        self.quiet_idle = quiet_idle
         self.event_bus = event_bus()
         self.initialisation = asyncio.Event()
 
@@ -46,6 +47,13 @@ class Vssl:
         self.settings = VsslSettings(self)
 
         self._log_info(f"vsslctrl version: {VSSL_VERSION}")
+
+    @property
+    def idle_quiet(self):
+        """Only suppress periodic traffic after startup, with every zone stopped."""
+        return self.quiet_idle and self.initialised and all(
+            zone.transport.is_stopped for zone in self.zones.values()
+        )
 
     @property
     def initialised(self):

@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 import asyncio
+import socket
 from random import randrange
 from asyncio.exceptions import IncompleteReadError
 import logging
@@ -9,6 +10,20 @@ from . import LOG_DIVIDER
 from .utils import cancel_task
 from .exceptions import ZoneConnectionError
 from .decorators import logging_helpers
+
+
+def _tcp_liveness(writer):
+    """Detect silent disconnects without sending amplifier commands."""
+    sock = writer.get_extra_info("socket")
+    if sock is None:
+        return
+    try:
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+        for name, value in (("TCP_KEEPIDLE", 180), ("TCP_KEEPINTVL", 20), ("TCP_KEEPCNT", 3)):
+            if hasattr(socket, name):
+                sock.setsockopt(socket.IPPROTO_TCP, getattr(socket, name), value)
+    except OSError:
+        logging.getLogger(__name__).debug("TCP keepalive tuning unavailable", exc_info=True)
 
 
 class APITaskGroup:
@@ -306,13 +321,22 @@ class APIBase(ABC):
     # -------------------
     async def _send_keepalive_base(self):
         try:
+            if self.vssl.quiet_idle:
+                _tcp_liveness(self._writer)
+            first = True
             while self.connected:
+                active = not self.vssl.idle_quiet
                 self._keep_alive_received = False
-                self._send_keepalive()
+                # Register on each new connection even during idle.
+                if first or active:
+                    self._send_keepalive()
+                first = False
                 await asyncio.sleep(self.KEEP_ALIVE)
-                if not self._keep_alive_received:
+                if (active and not self.vssl.idle_quiet
+                        and not self._keep_alive_received):
                     self._log_error("keep-alive not received")
                     await self.reconnect()
+                    return
         except asyncio.CancelledError:
             self._log_debug(
                 f"cancelled the keep-alive task for {self.host}:{self.port}"

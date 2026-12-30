@@ -93,7 +93,13 @@ class APIAlpha(APIBase):
     #
     ##########################################################
     def _send_keepalive(self):
-        pass
+        if self.vssl.idle_quiet:
+            # Initial sync after reconnect when the periodic poller is quiet.
+            self.zone._request_status()
+            self.zone._request_status_bus()
+            self.zone._request_output_status()
+            self.zone._request_eq_status()
+            self.zone._request_status_extended()
 
     ##########################################################
     #
