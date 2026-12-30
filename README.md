@@ -529,3 +529,16 @@ Motivation for this project was to integrate VSSLs amplifiers into [Home Assista
 * VSSL likes to cache old track metadata. For example when playing a URL after Spotify, often the device will respond with the previous (Spotify) tracks metadata
 * `stop()` is intended to disconnect the client and pause the stream. Doesn’t always function this way, depending on stream source
 
+
+### Optional quiet idle mode
+
+Use `Vssl(quiet_idle=True)` to allow network standby on amplifiers that wake
+on periodic status requests. The default is unchanged. After initialization,
+when every zone is stopped, the library suspends application keepalives and
+status polling. The connections stay open for push updates and commands.
+Playback or pause on any zone resumes normal polling. TCP keepalives help
+detect lost connections without sending amplifier commands.
+
+This mode depends on unsolicited state updates from the device. Test on your
+firmware before relying on it for automations. A new connection, an explicit
+command or another controller can still wake the amplifier.
